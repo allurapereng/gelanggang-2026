@@ -26,12 +26,14 @@ export function stageShot(name, seed) {
     runIntro(m, 80);
     const [A, B] = m.ctx.fighters;
     // B must stand inside the heavy's reach (range 78 + 30 body = 108) or the staged
-    // blow whiffs and the KO never happens: 80px apart, B on 4 HP, one clean hit ends it.
-    A.x = 520; B.x = 600; B.hp = 4;
+    // blow whiffs and the KO never happens: at the reach edge, 108px apart, so the
+    // frozen frame shows winner and fallen loser side by side, never overlapping.
+    A.x = 460; B.x = 568; B.hp = 4;
     startAttack(A, 'heavy', m.ctx);
     for (let i = 0; i < 26 && m.phase !== PHASE.KO; i += 1) stepMatch(m, [blank(), blank()]);
     for (let i = 0; i < 10; i += 1) stepMatch(m, [blank(), blank()]);
-    return { screen: 'fight', match: m, aiState: 'STRIKE' };
+    // No AI pill in the KO frame: the CPU fighter is the one on the floor.
+    return { screen: 'fight', match: m, aiState: null };
   }
   if (name === 'end') {
     // A genuine AI-vs-AI match (the tests/sim.test.mjs pattern): both fighters driven by
@@ -62,8 +64,16 @@ export function stageShot(name, seed) {
   ai.state = 'PUNISH';
   runIntro(m, 80);
   const [A, B] = m.ctx.fighters;
-  A.x = 470; B.x = 618; A.meter = 62; B.hp = 640;
+  A.x = 450; B.x = 632; A.meter = 62; B.hp = 640;
   startAttack(A, 'special', m.ctx); // meter >= 50: this is a SENJA BURST
-  for (let i = 0; i < 13; i += 1) stepMatch(m, [blank(), blank()]);
-  return { screen: 'fight', match: m, aiState: 'PUNISH' };
+  // Freeze on the connecting frame itself: step until the dash actually lands, then
+  // one frame more — SEKAR's blade is in BIMA, BIMA is in hitstun, and the two bodies
+  // are still separated enough to read as two fighters, not one merged blob.
+  let hitDamage = 0;
+  for (let i = 0; i < 20 && hitDamage === 0; i += 1) {
+    const events = stepMatch(m, [blank(), blank()]);
+    for (const e of events) if (e.type === 'hit' && e.ev.damage > 0) hitDamage = e.ev.damage;
+  }
+  stepMatch(m, [blank(), blank()]);
+  return { screen: 'fight', match: m, aiState: 'PUNISH', hitDamage };
 }

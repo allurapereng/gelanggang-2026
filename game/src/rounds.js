@@ -16,7 +16,7 @@ export function createMatch(defIdA, defIdB, seed) {
   return {
     ctx, round: 1, wins: [0, 0], phase: PHASE.INTRO, phaseT: 0,
     timer: ROUND_TIME, frame: 0, timeScale: 1, slowmoT: 0,
-    banner: 'ROUND 1', winner: -1, lastEvents: [], suddenDusk: false,
+    banner: 'ROUND 1', bannerT: 0, winner: -1, lastEvents: [], suddenDusk: false,
     stats: null,
     matchStats: [{ damage: 0, hits: 0, longestCombo: 0 }, { damage: 0, hits: 0, longestCombo: 0 }],
   };
@@ -40,6 +40,7 @@ function startRound(m) {
   m.phase = PHASE.INTRO;
   m.phaseT = 0;
   m.banner = `ROUND ${m.round}`;
+  m.bannerT = 0;
   m.timeScale = 1;
 }
 
@@ -136,11 +137,4 @@ export function stepMatch(m, inputs) {
   }
   if (m.bannerT > 0) { m.bannerT -= 1; if (m.bannerT === 0 && m.banner === 'SUDDEN DUSK') m.banner = ''; }
   return m.lastEvents;
-}
-
-export function stepKO(m) {
-  // Called by main loop while phase === KO: fighters still settle, then the round closes.
-  m.phaseT += 1;
-  if (m.slowmoT > 0) { m.slowmoT -= 1; if (m.slowmoT === 0) m.timeScale = 1; }
-  if (m.phaseT >= 90) endRound(m, m.koWinner);
 }

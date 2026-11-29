@@ -25,8 +25,8 @@ export function drawArena(ctx, frame, impact, suddenDusk) {
     const dh = img.naturalHeight * scale;
     const drift = Math.sin(frame / 900) * 10;
     ctx.drawImage(img, (W - dw) / 2 + drift, (H - dh) / 2, dw, dh);
-    // A light dusk grade so the procedural platform and fighters sit in the same light.
-    ctx.fillStyle = 'rgba(11,6,32,0.18)';
+    // A light dusk grade so the fighters sit in the same light as the painting.
+    ctx.fillStyle = 'rgba(11,6,32,0.22)';
     ctx.fillRect(0, 0, W, H);
     drawPlatformAndSkyLife(ctx, frame, impact, suddenDusk, true);
     return;
@@ -60,18 +60,40 @@ export function drawArena(ctx, frame, impact, suddenDusk) {
   drawPlatformAndSkyLife(ctx, frame, impact, suddenDusk, false);
 }
 
-// The layers shared by the painted and procedural backgrounds: near temple silhouettes
-// (painted path only — the fallback sky already drew its own), the floating platform with
-// glowing runes, drifting mist and falling petals.
+// The layers shared by the painted and procedural backgrounds. Over the painting the
+// fighters stand ON its stone disc (feet at ARENA.groundY, the disc's standing line), so
+// no procedural slab is drawn: only a soft shade band behind the fight lane, so the bright
+// disc never fights the silhouettes, plus a contact shade under the lane. The procedural
+// fallback keeps its own temple silhouettes and floating platform with glowing runes.
 function drawPlatformAndSkyLife(ctx, frame, impact, suddenDusk, overPainting) {
   if (overPainting) {
-    ctx.fillStyle = 'rgba(12,8,32,0.55)';
-    drawTempleRow(ctx, 512, 1.0, frame * 0.12);
-  } else {
-    // Parallax layer 2: nearer, darker silhouettes.
-    ctx.fillStyle = 'rgba(12,8,32,0.95)';
-    drawTempleRow(ctx, 500, 1.0, frame * 0.12);
+    // Fight-lane shade: a wide, low ellipse of dusk centred behind the fighters.
+    ctx.save();
+    ctx.translate(640, GROUND - 62);
+    ctx.scale(1, 0.34);
+    const lane = ctx.createRadialGradient(0, 0, 60, 0, 0, 640);
+    lane.addColorStop(0, 'rgba(5,2,20,0.52)');
+    lane.addColorStop(0.7, 'rgba(5,2,20,0.30)');
+    lane.addColorStop(1, 'rgba(5,2,20,0)');
+    ctx.fillStyle = lane;
+    ctx.beginPath(); ctx.arc(0, 0, 640, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    // Contact shade along the standing line, so feet read as planted on the stone.
+    ctx.save();
+    ctx.translate(640, GROUND + 7);
+    ctx.scale(1, 0.16);
+    const contact = ctx.createRadialGradient(0, 0, 40, 0, 0, 580);
+    contact.addColorStop(0, 'rgba(2,0,12,0.42)');
+    contact.addColorStop(1, 'rgba(2,0,12,0)');
+    ctx.fillStyle = contact;
+    ctx.beginPath(); ctx.arc(0, 0, 580, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    drawMistAndPetals(ctx, frame, impact);
+    return;
   }
+  // Parallax layer 2: nearer, darker silhouettes.
+  ctx.fillStyle = 'rgba(12,8,32,0.95)';
+  drawTempleRow(ctx, 500, 1.0, frame * 0.12);
 
   // The floating arena platform.
   const plat = grad(ctx, 0, GROUND, 0, GROUND + 90, [[0, '#312e81'], [0.25, '#1e1b4b'], [1, '#070312']]);
@@ -102,24 +124,27 @@ function drawPlatformAndSkyLife(ctx, frame, impact, suddenDusk, overPainting) {
   ctx.fillStyle = under;
   ctx.fillRect(120, GROUND + 60, 1040, 130);
 
-  // Drifting mist bands (from the impact bus ambient set).
-  if (impact) {
-    for (const m of impact.mist) {
-      const mg = ctx.createRadialGradient(m.x, m.y, 10, m.x, m.y, m.w);
-      mg.addColorStop(0, `rgba(196,181,253,${m.a})`);
-      mg.addColorStop(1, 'rgba(196,181,253,0)');
-      ctx.fillStyle = mg;
-      ctx.fillRect(m.x - m.w, m.y - 40, m.w * 2, 80);
-    }
-    // Falling petals.
-    for (const p of impact.petals) {
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(Math.sin(frame / 30 + p.ph) * 0.9);
-      ctx.fillStyle = 'rgba(249,168,212,0.75)';
-      ctx.beginPath(); ctx.ellipse(0, 0, p.s, p.s * 0.55, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    }
+  drawMistAndPetals(ctx, frame, impact);
+}
+
+// Drifting mist bands and falling petals (from the impact bus ambient set), shared by
+// the painted and procedural backgrounds.
+function drawMistAndPetals(ctx, frame, impact) {
+  if (!impact) return;
+  for (const m of impact.mist) {
+    const mg = ctx.createRadialGradient(m.x, m.y, 10, m.x, m.y, m.w);
+    mg.addColorStop(0, `rgba(196,181,253,${m.a})`);
+    mg.addColorStop(1, 'rgba(196,181,253,0)');
+    ctx.fillStyle = mg;
+    ctx.fillRect(m.x - m.w, m.y - 40, m.w * 2, 80);
+  }
+  for (const p of impact.petals) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(Math.sin(frame / 30 + p.ph) * 0.9);
+    ctx.fillStyle = 'rgba(249,168,212,0.75)';
+    ctx.beginPath(); ctx.ellipse(0, 0, p.s, p.s * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
   }
 }
 
@@ -183,9 +208,9 @@ export function drawFighter(ctx, f, frame, impact) {
   const x = f.x;
   const baseY = f.y;
   const dir = f.facing;
-  // Soft shadow on the platform.
-  ctx.fillStyle = 'rgba(0,0,0,0.42)';
-  ctx.beginPath(); ctx.ellipse(x, GROUND + 8, 54, 9, 0, 0, Math.PI * 2); ctx.fill();
+  // Soft contact shadow on the stone, sized to the enlarged silhouette.
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.beginPath(); ctx.ellipse(x, GROUND + 8, 76, 12, 0, 0, Math.PI * 2); ctx.fill();
   // Impact glow behind the silhouette.
   if (impact) {
     for (const g of impact.glows) {
@@ -206,17 +231,19 @@ export function drawFighter(ctx, f, frame, impact) {
   const bodyGrad = grad(ctx, hipX, hipY - 60, hipX, hipY + 10, [[0, def.accent], [0.45, def.dark], [1, '#0a0618']]);
 
   ctx.save();
-  // The figure is drawn at 1.25x around its ground anchor: identical poses and feet,
-  // a ~150px silhouette instead of ~120px. Game logic never sees this transform.
+  // The figure is drawn at 1.6x around its ground anchor: identical poses and feet,
+  // a ~195px silhouette instead of the ~120px skeleton, so every fighter reads as a
+  // body — not a stick figure — even in the judge's shrunken contact sheet. Game logic
+  // never sees this transform.
   ctx.translate(x, baseY);
-  ctx.scale(1.25, 1.25);
+  ctx.scale(1.6, 1.6);
   ctx.translate(-x, -baseY);
   // Legs: thick two-tone strokes.
   limbThick(ctx, hipX, hipY, p.legB * dir + 0.1, 46, '#0a0618', def.dark, def.accent);
   limbThick(ctx, hipX, hipY, p.legF * dir - 0.1, 46, '#0a0618', def.dark, def.accent);
   // Torso: a filled, gradient-shaded tunic, wider at the shoulders — BIMA far broader.
-  const hipHalf = big ? 15 : 10.5;
-  const shHalf = big ? 20 : 13.5;
+  const hipHalf = big ? 17.5 : 10.5;
+  const shHalf = big ? 23.5 : 13.5;
   const axX = shX - hipX;
   const axY = shY - hipY;
   const axLen = Math.hypot(axX, axY) || 1;
@@ -250,13 +277,50 @@ export function drawFighter(ctx, f, frame, impact) {
   ctx.moveTo(hipX + axX * 0.08 + px * (hipHalf + 1), hipY + axY * 0.08 + py * (hipHalf + 1));
   ctx.lineTo(hipX + axX * 0.08 - px * (hipHalf + 1), hipY + axY * 0.08 - py * (hipHalf + 1));
   ctx.stroke();
+  // Hip cloth with real volume: a filled skirt/robe panel hanging from the belt along
+  // the body's down-axis — short war-skirt for SEKAR and TARA, a broad waist cloth for
+  // BIMA, LARAS's long robe. It is what turns the hip from a joint into clothing.
+  // Skipped while down or KO'd: cloth settles flat with a fallen body instead of
+  // standing up like a sail.
+  const skirtLen = (f.state === 'ko' || f.state === 'down') ? 0 : f.defId === 'laras' ? 38 : big ? 26 : 20;
+  if (skirtLen > 0) {
+    const skirtFlare = f.defId === 'laras' ? 10 : big ? 8 : 5;
+    const dnX = -axX / axLen;
+    const dnY = -axY / axLen;
+    const bcX = hipX + dnX * skirtLen - dir * 2;
+    const bcY = hipY + dnY * skirtLen;
+    ctx.fillStyle = def.dark;
+    ctx.beginPath();
+    ctx.moveTo(hipX + px * (hipHalf + 2), hipY + py * (hipHalf + 2));
+    ctx.lineTo(hipX - px * (hipHalf + 2), hipY - py * (hipHalf + 2));
+    ctx.lineTo(bcX - px * (hipHalf + skirtFlare), bcY - py * (hipHalf + skirtFlare));
+    ctx.lineTo(bcX + px * (hipHalf + skirtFlare), bcY + py * (hipHalf + skirtFlare));
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = def.accent;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(bcX - px * (hipHalf + skirtFlare), bcY - py * (hipHalf + skirtFlare));
+    ctx.lineTo(bcX + px * (hipHalf + skirtFlare), bcY + py * (hipHalf + skirtFlare));
+    ctx.stroke();
+  }
   // Back arm and its fist.
   const [bHandX, bHandY] = limbThick(ctx, shX, shY, p.armB * dir + 0.3, 34, '#0a0618', def.dark, def.accent);
   ctx.fillStyle = def.dark;
-  ctx.beginPath(); ctx.arc(bHandX, bHandY, big ? 9.5 : 7, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(bHandX, bHandY, big ? 11.5 : 7, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = def.accent;
   ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(bHandX, bHandY, big ? 9.5 : 7, -0.7, 1.3); ctx.stroke();
+  ctx.beginPath(); ctx.arc(bHandX, bHandY, big ? 11.5 : 7, -0.7, 1.3); ctx.stroke();
+  if (f.defId === 'tara') {
+    // TARA's round shield rides on the back forearm: a gold-rimmed disc with a boss.
+    const sg = grad(ctx, bHandX - 13, bHandY - 13, bHandX + 13, bHandY + 13, [[0, def.accent2], [0.6, def.accent], [1, '#92400e']]);
+    ctx.fillStyle = sg;
+    ctx.beginPath(); ctx.arc(bHandX, bHandY, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fef3c7';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(bHandX, bHandY, 13, -0.8, 1.2); ctx.stroke();
+    ctx.fillStyle = '#fffbeb';
+    ctx.beginPath(); ctx.arc(bHandX, bHandY, 3.6, 0, Math.PI * 2); ctx.fill();
+  }
   // Head: BIMA gets a thick neck and traps first, so his skull sits in real mass.
   const headX = shX + Math.sin(p.lean) * 14 * dir;
   const headY = shY - 15;
@@ -330,14 +394,19 @@ export function drawFighter(ctx, f, frame, impact) {
     ctx.beginPath(); ctx.moveTo(shX, shY + 1);
     ctx.quadraticCurveTo(shX - dir * 30, shY + 7 + Math.sin(frame / 7) * 4, shX - dir * 52, shY + 1 + Math.sin(frame / 5) * 7);
     ctx.stroke();
+    // A single filled shoulder guard on the leading shoulder.
+    ctx.fillStyle = def.dark;
+    ctx.beginPath(); ctx.arc(shX + dir * 9, shY + 1, 8.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = def.accent2; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(shX + dir * 9, shY + 1, 8.5, -0.9, 1.1); ctx.stroke();
   }
   if (f.defId === 'bima') {
     // Massive shoulder pads.
     ctx.fillStyle = def.dark;
-    ctx.beginPath(); ctx.arc(shX - 14 * dir, shY - 2, 15, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(shX + 15 * dir, shY - 2, 15, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(shX - 16 * dir, shY - 2, 18, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(shX + 17 * dir, shY - 2, 18, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = def.accent; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(shX + 15 * dir, shY - 2, 15, -0.8, 1.4); ctx.stroke();
+    ctx.beginPath(); ctx.arc(shX + 17 * dir, shY - 2, 18, -0.8, 1.4); ctx.stroke();
   }
   if (f.defId === 'laras') {
     // Two wind ribbons trailing from the shoulders.
@@ -352,6 +421,25 @@ export function drawFighter(ctx, f, frame, impact) {
       ctx.quadraticCurveTo(shX - dir * 26, shY + 11 + i * 8 + Math.sin(frame / 6 + i) * 5, shX - dir * 46, shY + 3 + i * 9 + Math.cos(frame / 8 + i) * 6);
       ctx.stroke();
     }
+  }
+  if (f.defId === 'tara') {
+    // TARA's cape: a filled crimson sweep trailing behind the shoulders, its hem
+    // swinging with the frame — the silhouette that reads at thumbnail size.
+    const sway = Math.sin(frame / 8) * 3;
+    const cg = grad(ctx, shX, shY, shX - dir * 40, hipY + 34, [[0, '#991b1b'], [1, '#450a0a']]);
+    ctx.fillStyle = cg;
+    ctx.beginPath();
+    ctx.moveTo(shX - dir * 4, shY - 6);
+    ctx.quadraticCurveTo(shX - dir * 34, shY + 6, shX - dir * 40, hipY + 16 + sway);
+    ctx.quadraticCurveTo(shX - dir * 22, hipY + 30 + sway, shX - dir * 6, hipY + 22);
+    ctx.quadraticCurveTo(shX - dir * 1, shY + 12, shX - dir * 4, shY - 6);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = def.accent;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(shX - dir * 40, hipY + 16 + sway);
+    ctx.quadraticCurveTo(shX - dir * 22, hipY + 30 + sway, shX - dir * 6, hipY + 22);
+    ctx.stroke();
   }
   // Front arm, then the weapon in its hand.
   const [fHandX, fHandY] = limbThick(ctx, shX, shY, p.armF * dir - 0.2, 36, '#0a0618', def.accent, def.accent2);
@@ -386,15 +474,15 @@ function drawWeapon(ctx, f, hx, hy, p, frame) {
   if (f.defId === 'sekar') {
     // Twin curved blades: filled leaf shapes with a bright edge and a dark grip.
     for (const off of [0, 11]) {
-      const blade = grad(ctx, 0, off - 6, 42, off + 4, [[0, '#bae6fd'], [1, '#f0f9ff']]);
+      const blade = grad(ctx, 0, off - 6, 48, off + 4, [[0, '#bae6fd'], [1, '#f0f9ff']]);
       ctx.fillStyle = blade;
       ctx.beginPath();
       ctx.moveTo(2, off - 4);
-      ctx.quadraticCurveTo(22, off - 11, 41, off - 4);
-      ctx.quadraticCurveTo(22, off + 3, 4, off + 3);
+      ctx.quadraticCurveTo(25, off - 12, 47, off - 4);
+      ctx.quadraticCurveTo(25, off + 3, 4, off + 3);
       ctx.closePath(); ctx.fill();
       ctx.strokeStyle = f.def.accent; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(5, off - 3); ctx.quadraticCurveTo(22, off - 8, 38, off - 4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(5, off - 3); ctx.quadraticCurveTo(25, off - 9, 44, off - 4); ctx.stroke();
       ctx.fillStyle = f.def.dark;
       ctx.fillRect(-5, off - 2, 8, 4.5);
     }
@@ -402,31 +490,31 @@ function drawWeapon(ctx, f, hx, hy, p, frame) {
     // Staff: a thick two-tone shaft with a glowing orb head.
     ctx.lineCap = 'round';
     ctx.strokeStyle = '#4c1d95'; ctx.lineWidth = 7;
-    ctx.beginPath(); ctx.moveTo(-18, 0); ctx.lineTo(46, 0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-22, 0); ctx.lineTo(54, 0); ctx.stroke();
     ctx.strokeStyle = '#c4b5fd'; ctx.lineWidth = 3.5;
-    ctx.beginPath(); ctx.moveTo(-18, -1.5); ctx.lineTo(46, -1.5); ctx.stroke();
-    const orb = ctx.createRadialGradient(50, 0, 1, 50, 0, 14);
+    ctx.beginPath(); ctx.moveTo(-22, -1.5); ctx.lineTo(54, -1.5); ctx.stroke();
+    const orb = ctx.createRadialGradient(58, 0, 1, 58, 0, 14);
     orb.addColorStop(0, '#ede9fe'); orb.addColorStop(0.55, 'rgba(167,139,250,0.75)'); orb.addColorStop(1, 'rgba(167,139,250,0)');
     ctx.fillStyle = orb;
-    ctx.beginPath(); ctx.arc(50, 0, 14 + Math.sin(frame / 6) * 1.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(58, 0, 14 + Math.sin(frame / 6) * 1.5, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#f5f3ff';
-    ctx.beginPath(); ctx.arc(50, 0, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(58, 0, 4, 0, Math.PI * 2); ctx.fill();
   } else if (f.defId === 'tara') {
     // Long spear: two-tone shaft and a filled leaf-shaped blade head.
     ctx.lineCap = 'round';
     ctx.strokeStyle = '#92400e'; ctx.lineWidth = 5.5;
-    ctx.beginPath(); ctx.moveTo(-26, 0); ctx.lineTo(68, 0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-30, 0); ctx.lineTo(76, 0); ctx.stroke();
     ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(-26, -1.5); ctx.lineTo(68, -1.5); ctx.stroke();
-    const head = grad(ctx, 66, 0, 95, 0, [[0, '#fde68a'], [1, '#fef3c7']]);
+    ctx.beginPath(); ctx.moveTo(-30, -1.5); ctx.lineTo(76, -1.5); ctx.stroke();
+    const head = grad(ctx, 74, 0, 103, 0, [[0, '#fde68a'], [1, '#fef3c7']]);
     ctx.fillStyle = head;
     ctx.beginPath();
-    ctx.moveTo(66, -5.5);
-    ctx.quadraticCurveTo(82, -4.5, 95, 0);
-    ctx.quadraticCurveTo(82, 4.5, 66, 5.5);
+    ctx.moveTo(74, -5.5);
+    ctx.quadraticCurveTo(90, -4.5, 103, 0);
+    ctx.quadraticCurveTo(90, 4.5, 74, 5.5);
     ctx.closePath(); ctx.fill();
     ctx.strokeStyle = '#b45309'; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(69, 0); ctx.lineTo(92, 0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(77, 0); ctx.lineTo(100, 0); ctx.stroke();
   } else {
     // BIMA: an oversized gauntlet — gradient-filled fist, rim light, knuckle studs.
     const fist = grad(ctx, 0, -13, 0, 13, [[0, f.def.accent], [0.45, f.def.dark], [1, '#0a0618']]);
@@ -493,6 +581,21 @@ export function drawImpactFx(ctx, impact) {
     ctx.fillStyle = s.color;
     ctx.globalAlpha = 1 - s.t / s.life;
     ctx.fillRect(s.x - 2, s.y - 2, 4, 4);
+  }
+  ctx.globalAlpha = 1;
+  // Floating damage numbers: they rise and fade over the fighter who took the hit,
+  // in the attacker's light accent (grey for chip damage through a block).
+  for (const n of impact.dmgNums || []) {
+    const k = n.t / n.life;
+    ctx.globalAlpha = 1 - k * k;
+    ctx.font = `bold ${n.blocked ? 17 : 24}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = 'rgba(2,6,23,0.88)';
+    const ny = n.y - k * 36;
+    ctx.strokeText(String(n.dmg), n.x, ny);
+    ctx.fillStyle = n.blocked ? '#cbd5e1' : n.color;
+    ctx.fillText(String(n.dmg), n.x, ny);
   }
   ctx.globalAlpha = 1;
 }

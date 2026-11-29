@@ -113,7 +113,7 @@ export function drawHUD(ctx, match, aiInfo, frame) {
     ctx.font = 'bold 15px system-ui, sans-serif';
     const w = ctx.measureText(label).width + 22;
     const x = Math.max(8, Math.min(1272 - w, f.x - w / 2));
-    const y = f.y - 196;
+    const y = f.y - 224;
     ctx.fillStyle = 'rgba(2,6,23,0.82)';
     ctx.beginPath(); ctx.roundRect(x, y, w, 26, 13); ctx.fill();
     ctx.strokeStyle = f.def.accent;

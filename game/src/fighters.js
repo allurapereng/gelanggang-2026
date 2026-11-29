@@ -1,6 +1,6 @@
 // GELANGGANG fighter definitions: identity, body, palette and silhouette for the four fighters.
 // Frame data lives in moves.js; this file is DOM-free data only.
-export const ARENA = { width: 1280, height: 720, groundY: 560, minX: 70, maxX: 1210 };
+export const ARENA = { width: 1280, height: 720, groundY: 505, minX: 70, maxX: 1210 };
 export const FIGHTER_W = 60;
 export const FIGHTER_H = 140;
 

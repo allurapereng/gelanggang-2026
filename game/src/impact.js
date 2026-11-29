@@ -6,7 +6,7 @@
 export function createImpact() {
   const bus = {
     hitStop: 0, shake: 0, shakeX: 0, shakeY: 0,
-    arcs: [], chalks: [], glows: [], sparks: [], petals: [], mist: [],
+    arcs: [], chalks: [], glows: [], sparks: [], petals: [], mist: [], dmgNums: [],
     listeners: {},
     on(name, fn) { (bus.listeners[name] = bus.listeners[name] || []).push(fn); },
     emit(name, data) { for (const fn of bus.listeners[name] || []) fn(data); },
@@ -26,6 +26,13 @@ export function createImpact() {
       });
       // Radial silhouette glow behind the defender.
       bus.glows.push({ x: def.x, y: def.y - 70, color: atk.def.accent, t: 0, life: 6, r: 60 + dmg * 2 });
+      // Floating damage number over the defender (chip through a block counts too).
+      if (ev.damage > 0) {
+        bus.dmgNums.push({
+          x: def.x, y: def.y - 158, dmg: ev.damage, color: atk.def.accent2,
+          t: 0, life: 34, blocked: ev.type === 'blocked',
+        });
+      }
       // Sparks.
       const n = 5 + Math.floor(dmg / 2);
       for (let i = 0; i < n; i += 1) {
@@ -60,12 +67,13 @@ export function createImpact() {
       if (bus.shake < 0.2) bus.shake = 0;
       bus.shakeX = (Math.random() * 2 - 1) * bus.shake;
       bus.shakeY = (Math.random() * 2 - 1) * bus.shake * 0.6;
-      for (const list of [bus.arcs, bus.chalks, bus.glows, bus.sparks]) {
+      for (const list of [bus.arcs, bus.chalks, bus.glows, bus.sparks, bus.dmgNums]) {
         for (const p of list) p.t += 1;
       }
       bus.arcs = bus.arcs.filter((p) => p.t < p.life);
       bus.chalks = bus.chalks.filter((p) => p.t < p.life);
       bus.glows = bus.glows.filter((p) => p.t < p.life);
+      bus.dmgNums = bus.dmgNums.filter((p) => p.t < p.life);
       for (const s of bus.sparks) { s.x += s.vx; s.y += s.vy; s.vy += 0.25; }
       bus.sparks = bus.sparks.filter((p) => p.t < p.life);
       for (const p of bus.petals) {

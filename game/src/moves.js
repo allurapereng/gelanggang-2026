@@ -10,7 +10,7 @@ export const MOVES = {
   bima: {
     light:   { name: 'Boulder Jab',      startup: 9,  active: 4, recovery: 18, damage: 12, range: 70,  pushHit: 30, pushBlock: 55,  meter: [2, 6, 3], kind: 'melee' },
     heavy:   { name: 'Command Grab',     startup: 16, active: 3, recovery: 30, damage: 22, range: 58,  pushHit: 80, pushBlock: 0,   meter: [4, 12, 0], kind: 'grab', knockdown: true },
-    special: { name: 'Shoulder Charge',  startup: 12, active: 8, recovery: 22, damage: 16, range: 420, pushHit: 110, pushBlock: 60, meter: [3, 10, 4], kind: 'charge', armor: [12, 20], telegraph: 6 },
+    special: { name: 'Shoulder Charge',  startup: 12, active: 8, recovery: 22, damage: 16, range: 420, pushHit: 110, pushBlock: 60, meter: [3, 10, 4], kind: 'charge', armor: [12, 19], telegraph: 6 },
   },
   laras: {
     light:   { name: 'Staff Flick',      startup: 6,  active: 3, recovery: 10, damage: 6,  range: 74,  pushHit: 26, pushBlock: 48,  meter: [2, 4, 2], kind: 'melee' },
@@ -19,7 +19,7 @@ export const MOVES = {
   },
   tara: {
     light:   { name: 'Spear Poke',       startup: 5,  active: 3, recovery: 8,  damage: 6,  range: 88,  pushHit: 24, pushBlock: 44,  meter: [2, 4, 2], kind: 'melee' },
-    heavy:   { name: 'Counter Thrust',   startup: 10, active: 4, recovery: 20, damage: 14, range: 96,  pushHit: 44, pushBlock: 76,  meter: [3, 8, 3], kind: 'melee', counterMult: 1.5 },
+    heavy:   { name: 'Counter Thrust',   startup: 10, active: 4, recovery: 20, damage: 14, range: 96,  pushHit: 44, pushBlock: 76,  meter: [3, 8, 3], kind: 'melee', counterMult: 1.5, counter: [10, 14] },
     special: { name: 'Punish Lance',     startup: 14, active: 4, recovery: 26, damage: 20, range: 110, pushHit: 60, pushBlock: 100, meter: [3, 11, 3], kind: 'melee', punishBonus: 1.5 },
   },
 };
