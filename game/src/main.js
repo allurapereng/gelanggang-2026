@@ -340,8 +340,13 @@ async function runShot(name) {
     for (let i = 0; i < 9; i += 1) {
       impact.sparks.push({ x: loser.x + (i % 5 - 2) * 9, y: loser.y - 84 + ((i * 7) % 30) - 15, vx: 0, vy: 0, t: i % 4, life: 14, color: winner.def.accent2 });
     }
+    // The damage number the live impact bus would float for the staged hit: its value
+    // is the damage the real staged blow actually dealt (recorded by shots.js).
+    if (scene.hitDamage > 0) {
+      impact.dmgNums.push({ x: loser.x, y: loser.y - 158, dmg: scene.hitDamage, color: winner.def.accent2, t: 5, life: 34, blocked: false });
+    }
   }
-  const fakeAi = { fighter: scene.match.ctx.fighters[1], state: scene.aiState || 'APPROACH' };
+  const fakeAi = scene.aiState ? { fighter: scene.match.ctx.fighters[1], state: scene.aiState } : null;
   const draw = () => {
     if (scene.match.phase === PHASE.MATCH_END) {
       // End panel over the dimmed arena only: no fighters or projectiles underneath.

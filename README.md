@@ -62,8 +62,9 @@ Double-tap a direction to dash. Enter confirms, Esc goes back, M mutes.
   totalled in the end-of-match stats.
 - **Sudden Dusk**: in the final 15 seconds of a round, meter gain doubles and chip rises to
   0.35× — turtling melts.
-- **Corner pressure**: a fighter held at an arena edge for 6 continuous seconds feeds the
-  opponent +50% meter gain; a neon pulse marks the corner.
+- **Corner pressure**: a fighter held at an arena edge for 6 continuous seconds is marked
+  by a neon pulse at that corner — a warning to fight your way out. (Visual only: the
+  only meter multiplier in the game is Sudden Dusk's ×2.)
 - **CPU AI** (`game/src/ai.js`): a readable 6-state machine — APPROACH, STRIKE, BAIT,
   PUNISH, GUARD, RETREAT — that detects whiffs, block spam and jump-ins. Its current state
   is always shown on a pill above the CPU fighter, so you can learn to read and bait it.

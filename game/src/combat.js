@@ -117,7 +117,13 @@ export function resolveHit(A, D, move, opts, ctx) {
   let dmg = move.damage;
   if (opts && opts.burst) dmg *= BURST_MULT;
   if (move.punishBonus && inRecovery(D) && !D.attack.hitDone && recoveryLeft(D) <= 6) dmg *= move.punishBonus;
-  if (move.counterMult && D.attack && phaseOf(D.attack) === 'startup') dmg *= move.counterMult;
+  // TARA Counter Thrust: the x1.5 counter bonus lands only inside the move's counter
+  // frames (f10-f14 of its own timeline) and only against a foe who is mid-attack
+  // (startup or active) — beating a move to the punch, never punishing recovery.
+  if (move.counterMult && move.counter && A.attack && D.attack && phaseOf(D.attack) !== 'recovery') {
+    const [ca, cb] = move.counter;
+    if (A.attack.t >= ca && A.attack.t <= cb) dmg *= move.counterMult;
+  }
   if (opts && typeof opts.damageOverride === 'number') dmg = opts.damageOverride;
   dmg = Math.round(dmg);
 
@@ -293,8 +299,9 @@ export function stepCombat(ctx, inA, inB) {
     const atEdge = f.x <= ARENA.minX + 2 || f.x >= ARENA.maxX - 2;
     const foeAdvancing = Math.abs(foe.x - f.x) < 340 && ((foe.x < f.x && foe.vx >= 0) || (foe.x > f.x && foe.vx <= 0) || Math.abs(foe.x - f.x) < 200);
     if (atEdge && foeAdvancing && f.state !== 'ko') f.cornerT += 1; else f.cornerT = 0;
-    // Active-frame meter trickle: +1 per 2 frames while fighting.
-    if (f.frame % 2 === 0 && f.state !== 'ko') gainMeter(f, 0.5, ctx.meterMult(f));
+    // Active-frame meter trickle: +1 per 2 frames, but only while the fighter can act —
+    // no meter for lying down or sitting in hitstun/blockstun.
+    if (f.frame % 2 === 0 && f.stunT === 0 && f.state !== 'ko' && f.state !== 'down') gainMeter(f, 0.5, ctx.meterMult(f));
   }
   stepProjectiles(ctx, events);
   return events;
@@ -304,10 +311,10 @@ export function createCombatContext(rng) {
   const ctx = {
     fighters: [], projectiles: [], suddenDusk: false, rng: rng || null, onHit: null,
     meterMult(f) {
-      let m = ctx.suddenDusk ? 2 : 1;
-      const foe = f === ctx.fighters[0] ? ctx.fighters[1] : ctx.fighters[0];
-      if (foe && foe.cornerT >= 360) m *= 1.5; // corner pressure: cornered foe feeds your meter
-      return m;
+      // The only meter multiplier in the design: Sudden Dusk doubles all meter gain.
+      // (Corner pressure is a visual pulse only — it grants no meter.)
+      void f;
+      return ctx.suddenDusk ? 2 : 1;
     },
   };
   return ctx;
