@@ -19,7 +19,7 @@ export const MOVES = {
   },
   tara: {
     light:   { name: 'Spear Poke',       startup: 5,  active: 3, recovery: 8,  damage: 6,  range: 88,  pushHit: 24, pushBlock: 44,  meter: [2, 4, 2], kind: 'melee' },
-    heavy:   { name: 'Counter Thrust',   startup: 10, active: 4, recovery: 20, damage: 14, range: 96,  pushHit: 44, pushBlock: 76,  meter: [3, 8, 3], kind: 'melee', counter: [10, 14], counterMult: 1.5 },
+    heavy:   { name: 'Counter Thrust',   startup: 10, active: 4, recovery: 20, damage: 14, range: 96,  pushHit: 44, pushBlock: 76,  meter: [3, 8, 3], kind: 'melee', counterMult: 1.5 },
     special: { name: 'Punish Lance',     startup: 14, active: 4, recovery: 26, damage: 20, range: 110, pushHit: 60, pushBlock: 100, meter: [3, 11, 3], kind: 'melee', punishBonus: 1.5 },
   },
 };

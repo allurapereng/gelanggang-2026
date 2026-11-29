@@ -110,15 +110,14 @@ export function resolveHit(A, D, move, opts, ctx) {
   if (D.attack && D.attack.move.armor && !opts.isSpecial) {
     const [a, b] = D.attack.move.armor;
     if (D.attack.t >= a && D.attack.t <= b) {
-      D.attack = null; D.state = 'idle';
-      ev.type = 'armored';
+      ev.type = 'armored'; // armor negates the hit only; the charge itself continues
       return ev;
     }
   }
   let dmg = move.damage;
   if (opts && opts.burst) dmg *= BURST_MULT;
-  if (move.punishBonus && inRecovery(D) && recoveryLeft(D) <= 6) dmg *= move.punishBonus;
-  if (move.counter && D.attack && phaseOf(D.attack) === 'startup') dmg *= move.counterMult || 1.5;
+  if (move.punishBonus && inRecovery(D) && !D.attack.hitDone && recoveryLeft(D) <= 6) dmg *= move.punishBonus;
+  if (move.counterMult && D.attack && phaseOf(D.attack) === 'startup') dmg *= move.counterMult;
   if (opts && typeof opts.damageOverride === 'number') dmg = opts.damageOverride;
   dmg = Math.round(dmg);
 
@@ -224,14 +223,14 @@ function stepAttack(f, foe, ctx, events) {
         events.push({ type: 'projectile', from: f });
       }
     } else if (m.kind === 'aoe') {
-      if (Math.abs(foe.x - f.x) <= m.range + 30 && Math.abs(foe.y - f.y) < 170) {
+      if (foe.state !== 'down' && Math.abs(foe.x - f.x) <= m.range + 30 && Math.abs(foe.y - f.y) < 170) {
         atk.hitDone = true;
         events.push({ type: 'hit', ev: resolveHit(f, foe, m, { burst: atk.burst, isSpecial: atk.moveKey === 'special' }, ctx), atk: f, def: foe, move: m });
       }
     } else {
       const reach = m.range + 30;
       const inFront = (foe.x - f.x) * f.facing >= -24;
-      if (inFront && Math.abs(foe.x - f.x) <= reach && Math.abs(foe.y - (f.y - 60)) < 150) {
+      if (foe.state !== 'down' && inFront && Math.abs(foe.x - f.x) <= reach && Math.abs(foe.y - (f.y - 60)) < 150) {
         atk.hitDone = true;
         events.push({ type: 'hit', ev: resolveHit(f, foe, m, { burst: atk.burst, isSpecial: atk.moveKey === 'special' }, ctx), atk: f, def: foe, move: m });
       }
@@ -252,7 +251,7 @@ function stepProjectiles(ctx, events) {
     p.life -= 1;
     if (p.life <= 0 || p.x < 20 || p.x > ARENA.width - 20) { p.alive = false; continue; }
     const foe = p.owner === ctx.fighters[0] ? ctx.fighters[1] : ctx.fighters[0];
-    if (Math.abs(foe.x - p.x) < 34 && Math.abs((foe.y - 70) - p.y) < 84) {
+    if (foe.state !== 'down' && Math.abs(foe.x - p.x) < 34 && Math.abs((foe.y - 70) - p.y) < 84) {
       p.alive = false;
       const dmg = p.travelled > PROJECTILE_DECAY_AFTER ? PROJECTILE_DECAY_DAMAGE : p.damage;
       const ev = resolveHit(p.owner, foe, p.move, { burst: p.burst, isSpecial: false, damageOverride: p.burst ? Math.round(dmg * BURST_MULT) : dmg }, ctx);
@@ -273,7 +272,7 @@ export function stepCombat(ctx, inA, inB) {
     if (f.grabTech) { f.grabTech.t -= 1; if (f.grabTech.t <= 0) f.grabTech = null; }
     if (f.stunT > 0) { f.stunT -= 1; if (f.stunT === 0 && f.state !== 'ko' && f.state !== 'down') f.state = 'idle'; }
     if (f.state === 'down') { f.downT -= 1; if (f.downT <= 0 && f.hp > 0) f.state = 'idle'; }
-    f.blocking = !!input.block && !f.attack && f.stunT === 0 && f.state !== 'ko';
+    f.blocking = !!input.block && !f.attack && f.stunT === 0 && f.state !== 'ko' && f.state !== 'down';
     // Facing: always toward the opponent while free to act.
     if (!f.attack && f.state !== 'ko') f.facing = foe.x >= f.x ? 1 : -1;
     if (input.pressed) {
@@ -283,7 +282,7 @@ export function stepCombat(ctx, inA, inB) {
       if (input.pressed.has('light')) startAttack(f, 'light', ctx);
       else if (input.pressed.has('heavy')) startAttack(f, 'heavy', ctx);
       else if (input.pressed.has('special')) startAttack(f, 'special', ctx);
-      if (f.grabTech && input.pressed.has('block')) {
+      if (f.grabTech && (input.block || input.pressed.has('block'))) {
         const away = f.facing === 1 ? input.left : input.right;
         if (away && tryGrabTech(f)) events.push({ type: 'tech', def: f });
       }

@@ -18,10 +18,19 @@ export function createMatch(defIdA, defIdB, seed) {
     timer: ROUND_TIME, frame: 0, timeScale: 1, slowmoT: 0,
     banner: 'ROUND 1', winner: -1, lastEvents: [], suddenDusk: false,
     stats: null,
+    matchStats: [{ damage: 0, hits: 0, longestCombo: 0 }, { damage: 0, hits: 0, longestCombo: 0 }],
   };
 }
 
 function startRound(m) {
+  // Fold the finished round's per-fighter stats into the match-level totals
+  // before resetFighter zeroes them, so the end screen reports the whole match.
+  m.ctx.fighters.forEach((f, i) => {
+    const ms = m.matchStats[i];
+    ms.damage += f.stats.damage;
+    ms.hits += f.stats.hits;
+    if (f.stats.longestCombo > ms.longestCombo) ms.longestCombo = f.stats.longestCombo;
+  });
   resetFighter(m.ctx.fighters[0], 380, 1);
   resetFighter(m.ctx.fighters[1], 900, -1);
   m.ctx.projectiles = [];
@@ -38,6 +47,7 @@ export function rematch(m) {
   m.round = 1;
   m.wins = [0, 0];
   m.winner = -1;
+  m.matchStats = [{ damage: 0, hits: 0, longestCombo: 0 }, { damage: 0, hits: 0, longestCombo: 0 }];
   for (const f of m.ctx.fighters) { f.stats = { damage: 0, hits: 0, longestCombo: 0 }; }
   startRound(m);
 }
@@ -48,9 +58,11 @@ function endRound(m, winnerIdx) {
     m.winner = winnerIdx;
     m.phase = PHASE.MATCH_END;
     const [A, B] = m.ctx.fighters;
-    m.stats = [A, B].map((f) => ({
-      name: f.def.name, damage: f.stats.damage, hits: f.stats.hits,
-      longestCombo: f.stats.longestCombo,
+    m.stats = [A, B].map((f, i) => ({
+      name: f.def.name,
+      damage: m.matchStats[i].damage + f.stats.damage,
+      hits: m.matchStats[i].hits + f.stats.hits,
+      longestCombo: Math.max(m.matchStats[i].longestCombo, f.stats.longestCombo),
     }));
   } else {
     m.phase = PHASE.ROUND_END;
@@ -72,7 +84,7 @@ export function stepMatch(m, inputs) {
   }
   if (m.phase === PHASE.ROUND_END) {
     m.phaseT += 1;
-    if (m.phaseT >= 110) { m.round += 1; startRound(m); }
+    if (m.phaseT >= 110) { if (!m.replayRound) m.round += 1; m.replayRound = false; startRound(m); }
     return m.lastEvents;
   }
   if (m.phase === PHASE.KO) {
@@ -109,8 +121,16 @@ export function stepMatch(m, inputs) {
     }
     if (m.timer <= 0) {
       m.timer = 0;
-      endRound(m, A.hp === B.hp ? (A.hp >= B.hp ? 0 : 1) : (A.hp > B.hp ? 0 : 1));
-      m.banner = 'TIME UP';
+      if (A.hp === B.hp) {
+        // Drawn round: no win awarded; the same round number replays.
+        m.replayRound = true;
+        m.phase = PHASE.ROUND_END;
+        m.phaseT = 0;
+        m.banner = 'DRAW';
+      } else {
+        endRound(m, A.hp > B.hp ? 0 : 1);
+        m.banner = 'TIME UP';
+      }
       return m.lastEvents;
     }
   }

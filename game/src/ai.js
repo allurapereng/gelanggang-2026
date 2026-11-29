@@ -1,15 +1,15 @@
 // GELANGGANG CPU brain: the readable 6-state machine from the design table.
 // APPROACH / STRIKE / BAIT / PUNISH / GUARD / RETREAT. Difficulty changes REACTION only
-// (Easy 0.35, Normal 0.6, Hard 0.85) plus transition cooldown; aggression stays put so the
+// (Easy 0.35, Normal 0.6, Hard 0.85); transition cooldown and aggression stay fixed so the
 // CPU's character stays readable. The current state name is shown on a pill above the CPU.
 import { inRecovery, recoveryLeft } from './combat.js';
 
 export const AI_STATES = ['APPROACH', 'STRIKE', 'BAIT', 'PUNISH', 'GUARD', 'RETREAT'];
 export const STATE_ICON = { APPROACH: '▶', STRIKE: '▲', BAIT: '◆', PUNISH: '■', GUARD: '🛡', RETREAT: '◀' };
 export const DIFFICULTY = {
-  easy: { reaction: 0.35, cooldownCut: 0 },
-  normal: { reaction: 0.6, cooldownCut: 4 },
-  hard: { reaction: 0.85, cooldownCut: 8 },
+  easy: { reaction: 0.35 },
+  normal: { reaction: 0.6 },
+  hard: { reaction: 0.85 },
 };
 const COMMIT = { APPROACH: 18, STRIKE: 22, BAIT: 30, PUNISH: 14, GUARD: 20, RETREAT: 26 };
 const AGGRESSION = { APPROACH: 0.75, STRIKE: 0.9, BAIT: 0.35, PUNISH: 1.0, GUARD: 0.2, RETREAT: 0.15 };
@@ -17,9 +17,10 @@ const AGGRESSION = { APPROACH: 0.75, STRIKE: 0.9, BAIT: 0.35, PUNISH: 1.0, GUARD
 export function createAI(rng, difficulty) {
   const d = DIFFICULTY[difficulty] || DIFFICULTY.normal;
   return {
-    rng, reaction: d.reaction, cooldownCut: d.cooldownCut,
+    rng, reaction: d.reaction,
     state: 'APPROACH', stateT: 0, cooldown: 0,
     blockStreak: 0, whiffSeen: 0, sampleT: 0, history: ['APPROACH'],
+    techGrab: null, techAttempt: false,
     onStateChange: null,
   };
 }
@@ -28,7 +29,7 @@ function setState(ai, next) {
   if (ai.state === next) return;
   ai.state = next;
   ai.stateT = 0;
-  ai.cooldown = Math.max(4, 14 - ai.cooldownCut);
+  ai.cooldown = 10; // one fixed transition cooldown for every difficulty
   ai.history.push(next);
   if (ai.onStateChange) ai.onStateChange(next);
 }
@@ -54,6 +55,15 @@ export function aiStep(ai, self, foe) {
   if (ai.sampleT % 4 === 0 && foeWhiff) ai.whiffSeen = 12;
   if (ai.whiffSeen > 0) ai.whiffSeen -= 1;
   if (foe.state === 'blockstun') ai.blockStreak += 1; else if (ai.stateT % 90 === 0) ai.blockStreak = 0;
+
+  // Grab tech: one roll per grab; on success hold block+away for the whole tech window.
+  if (self.grabTech) {
+    if (ai.techGrab !== self.grabTech) {
+      ai.techGrab = self.grabTech;
+      ai.techAttempt = ai.rng() < ai.reaction;
+    }
+    if (ai.techAttempt) { input.block = true; input[away] = true; return input; }
+  }
 
   const committed = ai.stateT >= COMMIT[ai.state] && ai.cooldown <= 0;
   if (committed) {
@@ -92,6 +102,9 @@ export function aiStep(ai, self, foe) {
     if (self.hp < self.maxHp * 0.3 && ai.state !== 'RETREAT' && ai.rng() < 0.3) setState(ai, 'RETREAT');
     if (ai.blockStreak >= 3 && ai.state !== 'PUNISH' && react) setState(ai, 'PUNISH');
   }
+
+  // Failsafe: GUARD/BAIT may not be held forever against a passive foe.
+  if ((ai.state === 'GUARD' || ai.state === 'BAIT') && ai.stateT > 90) setState(ai, 'APPROACH');
 
   // Act on the state.
   const aggro = AGGRESSION[ai.state];
