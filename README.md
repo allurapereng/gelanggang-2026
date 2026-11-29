@@ -1,5 +1,11 @@
 # GELANGGANG
 
+[![make.fun bounty](https://make.fun/badge/best-two-player-fighting-game-20261129-1200.svg)](https://make.fun/bounty/best-two-player-fighting-game-20261129-1200)
+[![rank](https://make.fun/badge/best-two-player-fighting-game-20261129-1200/allurapereng/gelanggang-2026/rank.svg)](https://make.fun/bounty/best-two-player-fighting-game-20261129-1200)
+[![reward](https://make.fun/badge/best-two-player-fighting-game-20261129-1200/allurapereng/gelanggang-2026/reward.svg)](https://make.fun/bounty/best-two-player-fighting-game-20261129-1200)
+
+Built for the make.fun bounty [Make the best two-player fighting game](https://make.fun/bounty/best-two-player-fighting-game-20261129-1200) — referral: [make.fun/r/jmspvkv8](https://make.fun/r/jmspvkv8).
+
 A two-player fighting game on a floating sky-temple arena at dusk. Four original fighters,
 best-of-3 rounds of 60 seconds, playable **VS CPU** or **2P LOCAL** on one keyboard.
 The fighters, animation and sound are procedural — canvas-drawn fighters in every pose,
