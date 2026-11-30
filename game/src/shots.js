@@ -35,6 +35,24 @@ export function stageShot(name, seed) {
     // No AI pill in the KO frame: the CPU fighter is the one on the floor.
     return { screen: 'fight', match: m, aiState: null };
   }
+  if (name === 'depth') {
+    // A second system on show: LARAS's Wind Blade projectile in flight while TARA —
+    // the CPU, pill on PUNISH — answers with her Counter Thrust, frozen inside the
+    // thrust's counter window (frames 10-14) with the blade still travelling.
+    const m = createMatch('laras', 'tara', seed || 7);
+    runIntro(m, 80);
+    const [A, B] = m.ctx.fighters;
+    A.x = 300; B.x = 840; A.hp = 830; B.hp = 764; // a match already traded blows
+    startAttack(A, 'heavy', m.ctx); // Wind Blade: a real projectile once active
+    let started = false;
+    for (let i = 0; i < 110; i += 1) {
+      stepMatch(m, [blank(), blank()]);
+      const proj = m.ctx.projectiles.find((p) => p.alive);
+      if (!started && proj && proj.x > 610) { startAttack(B, 'heavy', m.ctx); started = true; }
+      if (started && B.attack && B.attack.t >= 12) break;
+    }
+    return { screen: 'fight', match: m, aiState: 'PUNISH' };
+  }
   if (name === 'end') {
     // A genuine AI-vs-AI match (the tests/sim.test.mjs pattern): both fighters driven by
     // their own seeded brain, no HP is ever touched by hand, so the end-screen stats are
@@ -57,6 +75,44 @@ export function stageShot(name, seed) {
       stepMatch(m, [inA, inB]);
     }
     return { screen: 'fight', match: m, aiState: aiB.state };
+  }
+  if (name === 'lastko') {
+    // A genuine AI-vs-AI match frozen on the match-deciding K.O. itself: banner up,
+    // loser in the fallen 'ko' pose, winner standing, win pips at 1-1 in round 3.
+    // The sim is deterministic, so it runs twice: pass 1 counts the match's K.O.s,
+    // pass 2 stops ten frames into the last one. SEKAR vs BIMA at seed 7 fights a
+    // real three-round war (2-1, two K.O.s, 2,535 damage / 247 hits for the winner).
+    const playMatch = (stopAtLastKO, koTotal) => {
+      const m = createMatch('sekar', 'bima', seed || 7);
+      const aiA = createAI(createRandom((seed || 7) + 31), 'normal');
+      const aiB = createAI(createRandom((seed || 7) + 97), 'normal');
+      runIntro(m, 80);
+      let guard = 0;
+      let koSeen = 0;
+      let prevPhase = m.phase;
+      while (m.phase !== PHASE.MATCH_END && guard < 60 * 60 * 5) {
+        guard += 1;
+        let inA = blank();
+        let inB = blank();
+        if (m.phase === PHASE.FIGHT) {
+          inA = aiStep(aiA, m.ctx.fighters[0], m.ctx.fighters[1]);
+          inB = aiStep(aiB, m.ctx.fighters[1], m.ctx.fighters[0]);
+        }
+        stepMatch(m, [inA, inB]);
+        if (prevPhase !== PHASE.KO && m.phase === PHASE.KO) {
+          koSeen += 1;
+          if (stopAtLastKO && koSeen === koTotal) {
+            for (let i = 0; i < 10; i += 1) stepMatch(m, [blank(), blank()]);
+            return { match: m, koSeen };
+          }
+        }
+        prevPhase = m.phase;
+      }
+      return { match: m, koSeen };
+    };
+    const counted = playMatch(false, 0);
+    const frozen = playMatch(true, counted.koSeen);
+    return { screen: 'fight', match: frozen.match, aiState: null };
   }
   // Default: 'fight' — SEKAR's SENJA BURST Dash Slash connecting on BIMA, CPU pill on PUNISH.
   const m = createMatch('sekar', 'bima', seed || 7);
