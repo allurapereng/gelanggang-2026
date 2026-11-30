@@ -198,8 +198,8 @@ function limbThick(ctx, x, y, angle, len, base, mid, rim) {
   ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
   ctx.strokeStyle = mid; ctx.lineWidth = 8;
   ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
-  ctx.strokeStyle = rim; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(x, y - 3); ctx.lineTo(ex, ey - 3); ctx.stroke();
+  ctx.strokeStyle = rim; ctx.lineWidth = 4.5;
+  ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(ex, ey - 4); ctx.stroke();
   return [ex, ey];
 }
 
@@ -260,6 +260,14 @@ export function drawFighter(ctx, f, frame, impact) {
   torsoPath();
   ctx.fillStyle = bodyGrad;
   ctx.fill();
+  // Rim pass on the torso outline: a bright edge in the light accent so the body's
+  // silhouette separates from the painted disc even in a shrunken still.
+  torsoPath();
+  ctx.strokeStyle = def.accent2;
+  ctx.globalAlpha = 0.75;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
   // A sash band clipped to the tunic, plus a belt line at the hip.
   ctx.save();
   torsoPath();
@@ -450,13 +458,30 @@ export function drawFighter(ctx, f, frame, impact) {
     ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(x, baseY - 66, 52, 0, Math.PI * 2); ctx.stroke();
   }
-  // Block shield read: a bright arc in front while blocking.
+  // Block shield read: a filled translucent bubble in the fighter's light accent,
+  // capped by a bright double arc — a block must be unmistakable in a single still.
   if (f.blocking || f.state === 'blockstun') {
+    const bx = x + dir * 36;
+    const by = baseY - 66;
+    ctx.save();
+    ctx.globalAlpha = f.state === 'blockstun' ? 0.30 : 0.20;
+    ctx.fillStyle = def.accent2;
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.arc(bx, by, 52, -1.2, 1.2);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
     ctx.strokeStyle = def.accent2;
-    ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.arc(x + dir * 34, baseY - 66, 40, -1.1, 1.1); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-    ctx.beginPath(); ctx.arc(x + dir * 34, baseY - 66, 46, -0.9, 0.9); ctx.stroke();
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(bx, by, 44, -1.1, 1.1); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(bx, by, 51, -0.9, 0.9); ctx.stroke();
+    ctx.strokeStyle = def.accent2;
+    ctx.globalAlpha = 0.6;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(bx, by, 35, -1.0, 1.0); ctx.stroke();
+    ctx.globalAlpha = 1;
   }
   ctx.restore();
 }
@@ -564,23 +589,52 @@ export function drawImpactFx(ctx, impact) {
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
   }
-  // Impact arcs.
+  // Impact arcs: the coloured slash with a white-hot core line inside it.
   for (const a of impact.arcs) {
     const k = a.t / a.life;
     ctx.strokeStyle = a.color;
     ctx.globalAlpha = 1 - k;
-    ctx.lineWidth = 5 * (1 - k) + 1;
+    ctx.lineWidth = 7 * (1 - k) + 2;
+    ctx.beginPath();
+    ctx.moveTo(a.x - a.dir * 30, a.y + 34);
+    ctx.quadraticCurveTo(a.x + a.dir * (26 + a.power * 26), a.y, a.x - a.dir * 18, a.y - 40 - a.power * 18);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.globalAlpha = (1 - k) * 0.85;
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.moveTo(a.x - a.dir * 30, a.y + 34);
     ctx.quadraticCurveTo(a.x + a.dir * (26 + a.power * 26), a.y, a.x - a.dir * 18, a.y - 40 - a.power * 18);
     ctx.stroke();
     ctx.globalAlpha = 1;
   }
-  // Sparks.
+  // Ray streaks radiating from the contact point.
+  for (const r of impact.rays || []) {
+    const k = r.t / r.life;
+    const len = r.len * (1 - k * 0.35);
+    const x2 = r.x + Math.cos(r.ang) * len;
+    const y2 = r.y + Math.sin(r.ang) * len;
+    ctx.strokeStyle = r.color;
+    ctx.globalAlpha = 1 - k;
+    ctx.lineWidth = 3.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(r.x, r.y); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(r.x, r.y); ctx.lineTo(x2, y2); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  // Sparks: layered — a soft halo, the coloured body, and a white core.
   for (const s of impact.sparks) {
+    const sz = s.size || 3;
+    const fade = 1 - s.t / s.life;
     ctx.fillStyle = s.color;
-    ctx.globalAlpha = 1 - s.t / s.life;
-    ctx.fillRect(s.x - 2, s.y - 2, 4, 4);
+    ctx.globalAlpha = fade * 0.35;
+    ctx.fillRect(s.x - sz * 1.6, s.y - sz * 1.6, sz * 3.2, sz * 3.2);
+    ctx.globalAlpha = fade;
+    ctx.fillRect(s.x - sz, s.y - sz, sz * 2, sz * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.fillRect(s.x - 1.2, s.y - 1.2, 2.4, 2.4);
   }
   ctx.globalAlpha = 1;
   // Floating damage numbers: they rise and fade over the fighter who took the hit,
@@ -588,10 +642,14 @@ export function drawImpactFx(ctx, impact) {
   for (const n of impact.dmgNums || []) {
     const k = n.t / n.life;
     ctx.globalAlpha = 1 - k * k;
-    ctx.font = `bold ${n.blocked ? 17 : 24}px system-ui, sans-serif`;
+    // A short pop-in scale on the first frames, then the number settles: it draws
+    // the eye in motion and stays big and bold in a frozen frame.
+    const pop = n.t < 4 ? 0.75 + n.t * 0.09 : 1.02 - Math.min(6, n.t - 3) * 0.004;
+    const size = Math.round((n.blocked ? 23 : 35) * pop);
+    ctx.font = `bold ${size}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = 'rgba(2,6,23,0.88)';
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = 'rgba(2,6,23,0.9)';
     const ny = n.y - k * 36;
     ctx.strokeText(String(n.dmg), n.x, ny);
     ctx.fillStyle = n.blocked ? '#cbd5e1' : n.color;

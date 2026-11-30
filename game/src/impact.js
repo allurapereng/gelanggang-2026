@@ -6,7 +6,7 @@
 export function createImpact() {
   const bus = {
     hitStop: 0, shake: 0, shakeX: 0, shakeY: 0,
-    arcs: [], chalks: [], glows: [], sparks: [], petals: [], mist: [], dmgNums: [],
+    arcs: [], chalks: [], glows: [], sparks: [], rays: [], petals: [], mist: [], dmgNums: [],
     listeners: {},
     on(name, fn) { (bus.listeners[name] = bus.listeners[name] || []).push(fn); },
     emit(name, data) { for (const fn of bus.listeners[name] || []) fn(data); },
@@ -25,7 +25,18 @@ export function createImpact() {
         t: 0, life: 10, power: Math.min(1, dmg / 20),
       });
       // Radial silhouette glow behind the defender.
-      bus.glows.push({ x: def.x, y: def.y - 70, color: atk.def.accent, t: 0, life: 6, r: 60 + dmg * 2 });
+      bus.glows.push({ x: def.x, y: def.y - 70, color: atk.def.accent, t: 0, life: 6, r: 72 + dmg * 2.5 });
+      if (ev.type === 'blocked') {
+        // Block feedback: a defender-coloured flash on the shield point plus a ring
+        // of small sparks, so a blocked hit reads as clearly as a clean one in a
+        // single frozen frame.
+        bus.glows.push({ x: def.x + def.facing * 36, y: def.y - 66, color: def.def.accent2, t: 0, life: 5, r: 56 });
+        for (let i = 0; i < 7; i += 1) {
+          const a = (i / 7) * Math.PI * 2 + Math.random() * 0.5;
+          const sp = 1.2 + Math.random() * 2.2;
+          bus.sparks.push({ x: def.x + def.facing * 36, y: def.y - 66, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: 0, life: 10 + Math.random() * 6, color: def.def.accent2, size: 2 + Math.random() * 1.6 });
+        }
+      }
       // Floating damage number over the defender (chip through a block counts too).
       if (ev.damage > 0) {
         bus.dmgNums.push({
@@ -33,12 +44,20 @@ export function createImpact() {
           t: 0, life: 34, blocked: ev.type === 'blocked',
         });
       }
-      // Sparks.
-      const n = 5 + Math.floor(dmg / 2);
+      // Sparks: a dense core burst plus a few long ray streaks radiating from the
+      // contact point — layered so the hit still reads at contact-sheet size.
+      const n = 11 + Math.floor(dmg);
       for (let i = 0; i < n; i += 1) {
         const a = Math.random() * Math.PI * 2;
-        const sp = 1.5 + Math.random() * 3.5;
-        bus.sparks.push({ x: def.x, y: def.y - 84, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, t: 0, life: 12 + Math.random() * 8, color: atk.def.accent2 });
+        const sp = 1.5 + Math.random() * 4.5;
+        bus.sparks.push({ x: def.x, y: def.y - 84, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, t: 0, life: 14 + Math.random() * 10, color: atk.def.accent2, size: 2 + Math.random() * 2.6 });
+      }
+      const nRays = 5 + Math.floor(dmg / 6);
+      for (let i = 0; i < nRays; i += 1) {
+        bus.rays.push({
+          x: def.x, y: def.y - 84, ang: Math.random() * Math.PI * 2,
+          len: 26 + Math.random() * 30 + dmg * 1.2, color: atk.def.accent2, t: 0, life: 7 + Math.random() * 4,
+        });
       }
       if (hit.move && atk.attack && atk.attack.moveKey === 'special') {
         // Frame chalkline: a thin line along the special's trajectory showing its reach.
@@ -67,12 +86,13 @@ export function createImpact() {
       if (bus.shake < 0.2) bus.shake = 0;
       bus.shakeX = (Math.random() * 2 - 1) * bus.shake;
       bus.shakeY = (Math.random() * 2 - 1) * bus.shake * 0.6;
-      for (const list of [bus.arcs, bus.chalks, bus.glows, bus.sparks, bus.dmgNums]) {
+      for (const list of [bus.arcs, bus.chalks, bus.glows, bus.sparks, bus.rays, bus.dmgNums]) {
         for (const p of list) p.t += 1;
       }
       bus.arcs = bus.arcs.filter((p) => p.t < p.life);
       bus.chalks = bus.chalks.filter((p) => p.t < p.life);
       bus.glows = bus.glows.filter((p) => p.t < p.life);
+      bus.rays = bus.rays.filter((p) => p.t < p.life);
       bus.dmgNums = bus.dmgNums.filter((p) => p.t < p.life);
       for (const s of bus.sparks) { s.x += s.vx; s.y += s.vy; s.vy += 0.25; }
       bus.sparks = bus.sparks.filter((p) => p.t < p.life);

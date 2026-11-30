@@ -333,12 +333,21 @@ async function runShot(name) {
   const [A, B] = scene.match.ctx.fighters;
   const loser = A.hp <= 0 ? A : B.hp <= 0 ? B : B;
   const winner = loser === A ? B : A;
-  impact.arcs.push({ x: loser.x, y: loser.y - 84, dir: winner.facing, color: winner.def.accent, t: 2, life: 10, power: 0.9 });
-  impact.glows.push({ x: loser.x, y: loser.y - 70, color: winner.def.accent, t: 1, life: 6, r: 92 });
+  // The 'depth' scene freezes a moment BEFORE any hit lands (a projectile still in
+  // flight), so it gets no synthesized impact layer at all.
+  if (name !== 'depth') {
+    impact.arcs.push({ x: loser.x, y: loser.y - 84, dir: winner.facing, color: winner.def.accent, t: 2, life: 10, power: 0.9 });
+    impact.glows.push({ x: loser.x, y: loser.y - 70, color: winner.def.accent, t: 1, life: 6, r: 92 });
+  }
   if (name === 'fight') {
     impact.chalks.push({ x1: A.x, x2: A.x + A.facing * 180, y: A.y - 92, color: A.def.accent, t: 1, life: 8 });
-    for (let i = 0; i < 9; i += 1) {
-      impact.sparks.push({ x: loser.x + (i % 5 - 2) * 9, y: loser.y - 84 + ((i * 7) % 30) - 15, vx: 0, vy: 0, t: i % 4, life: 14, color: winner.def.accent2 });
+    // The layered burst the live impact bus now produces for this hit: a dense
+    // spark core with sizes, plus ray streaks radiating from the contact point.
+    for (let i = 0; i < 14; i += 1) {
+      impact.sparks.push({ x: loser.x + (i % 5 - 2) * 9, y: loser.y - 84 + ((i * 7) % 30) - 15, vx: 0, vy: 0, t: i % 4, life: 14, color: winner.def.accent2, size: 2 + (i % 4) * 0.9 });
+    }
+    for (let i = 0; i < 7; i += 1) {
+      impact.rays.push({ x: loser.x, y: loser.y - 84, ang: (i / 7) * Math.PI * 2 + 0.4, len: 40 + (i % 3) * 14, color: winner.def.accent2, t: i % 3, life: 9 });
     }
     // The damage number the live impact bus would float for the staged hit: its value
     // is the damage the real staged blow actually dealt (recorded by shots.js).
